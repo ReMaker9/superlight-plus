@@ -1,36 +1,94 @@
-# Systemüberwachung Plus
+# System Monitor Plus for Linux Mint
 
-Systemüberwachung Plus erweitert die Systemüberwachung von Linux Mint um Live-Diagramme für Laufwerke, CPU-Kerne, GPU, RAM und Netzwerk. Die Startseite zeigt für jedes Laufwerk die aktive Zeit in Prozent sowie die Lese- und Schreibrate nebeneinander.
+**English** · [Deutsch](README.de.md)
 
-Die Anwendung nutzt die Seiten für Anwendungen, Prozesse, Datenträger und klassische Graphen aus dem installierten [Superlight](https://github.com/xapp-project/superlight). Das Systempaket bleibt unverändert. Die Einstellungen des Originals werden eingelesen. Änderungen daran gelten nur für die laufende Plus-Sitzung.
+See which drive is busy, how much it reads and writes, and what each CPU core is doing. System Monitor Plus adds a live performance view to [Superlight](https://github.com/xapp-project/superlight), Linux Mint’s system monitor.
 
-## Voraussetzungen
+![Drive overview with six drives, individual activity charts and separate read and write rates.](docs/screenshots/en/drives.png)
 
-- Linux Mint mit Superlight, getestet mit Version 1.0.11
-- System-Python 3 mit PyGObject, GTK 3, Cairo und psutil
-- `lsblk` für Laufwerksinformationen und bei NVIDIA-Grafikkarten `nvidia-smi` für die Live-Werte
+The screenshots use sample data. The English labels are translations for this guide. The installed performance view is in German.
 
-## Starten und installieren
+## Install on Linux Mint Cinnamon
 
-```bash
+Tested on **Linux Mint 27 Cinnamon with Superlight 1.0.11**. You need Git, the installed Superlight package, system Python 3 with PyGObject, GTK 3, Cairo and psutil, and `lsblk` for drive information. NVIDIA monitoring uses `nvidia-smi`.
+
+Run these commands as your desktop user, without sudo.
+
+```sh
 git clone https://github.com/ReMaker9/superlight-plus.git
 cd superlight-plus
 ./install.py
 ```
 
-Danach im Mint-Menü **Systemüberwachung Plus** öffnen. Ein Klick auf ein Laufwerk zeigt dessen Details.
+Open the Mint menu, type **taskmanager** and select **Systemüberwachung Plus**. To try the app before installing it, run `./monitor.py` from the project directory.
 
-Im Projektordner startet `./monitor.py` die lokale Version auch ohne Installation. `./install.py` installiert oder aktualisiert die persönliche Kopie und den Mint-Menüeintrag. Beide Befehle ohne sudo ausführen. Für die Tests dient `/usr/bin/python3 -B -m unittest -v`.
+The original Superlight launcher stays available. Plus reuses Superlight’s apps, processes, storage and classic resource views. It reads your Superlight preferences and keeps changes to those preferences local to the current Plus session.
 
-Der Standardpfad ist `~/.local/share/superlight-plus`. Der Starter liegt unter `~/.local/share/applications/de.local.SuperlightPlus.desktop`. Ist XDG_DATA_HOME gesetzt, wird dieses Verzeichnis anstelle von `~/.local/share` verwendet. Zum Entfernen der Erweiterung genügen diese beiden Einträge.
+## Explore the performance view
 
-## Messwerte
+Select a device in the sidebar under **Leistung**. Charts cover the last 60 seconds and update about once a second. Rates need two samples to appear. Move the pointer over a large chart to inspect an earlier reading.
 
-- Die Leistungsseite liest etwa einmal pro Sekunde. Nach dem Start benötigen Auslastung und Raten zwei Messpunkte. Die Graphen zeigen die letzten 60 Sekunden. Mit dem Mauszeiger über einem großen Diagramm lassen sich frühere Werte ablesen.
-- Die aktive Zeit ist die Änderung der Linux-Laufwerkszeit in Millisekunden geteilt durch das verstrichene Zeitintervall. Die Anzeige ist auf 100 % begrenzt. Sie misst, wie lange Ein- und Ausgabe aktiv waren. Bei parallelen NVMe-Anfragen entspricht sie keinem Anteil der maximal möglichen Datenrate.
-- Lesen und Schreiben stammen aus den getrennten Bytezählern von psutil. Es werden ganze Laufwerke ohne Partitionen und ohne die von Superlight ausgeschlossenen virtuellen Geräte gezählt. lsblk liefert die Modellinformationen. Die Antwortzeit ist der Mittelwert über abgeschlossene Lese- und Schreibvorgänge.
-- Die Laufwerksdetails zeigen zusätzlich alle direkt zuordenbaren eingehängten Dateisysteme. Belegt und frei werden alle 15 Sekunden neu abgefragt. Für verschlüsselte oder zusammengesetzte Volumes kann die Zuordnung fehlen.
-- CPU-Zeiten und Speicherwerte kommen aus Superlight. Linux ordnet über thread_siblings_list die logischen Prozessoren den physischen Kernen zu. psutil liefert Takt und Temperatur. Die Netzwerkkarten melden getrennte Empfangs- und Sendezähler über sysfs.
-- Die GPU-Ansicht nutzt nvidia-smi oder die verfügbaren sysfs-Zähler. Fehlende Messwerte erscheinen als Strich. Auf der klassischen Superlight-Seite bleibt die ursprüngliche Treiberunterstützung erhalten.
+### Drive activity and throughput
 
-Getestet mit Linux Mint 27 Cinnamon. Superlight ist eine Laufzeitabhängigkeit. Bei einer Änderung seiner internen Python-Schnittstellen kann eine Anpassung von monitor.py erforderlich werden.
+Click a drive under **Laufwerke**. In the example, `nvme1n1` was active **57%** of the last interval, reading **214 MB/s** and writing **129 MB/s**. The **64%** at the bottom describes how full the mounted file system is.
+
+![NVMe drive with separate charts for active time and throughput, a 0.72 ms average response time and 720 GB free on /home.](docs/screenshots/en/disk.png)
+
+<details>
+<summary>How to interpret drive measurements</summary>
+
+- **Active time** divides the change in Linux device busy time by the elapsed time, capped at 100%. A drive can handle parallel requests, so active time alone cannot tell you how close an NVMe drive is to its maximum transfer rate.
+- **Read and write rates** use separate psutil byte counters. Totals count whole drives once and exclude partitions and virtual devices filtered out by Superlight.
+- **Response time** averages completed reads and writes. **IOPS** counts these operations per second.
+- **Disk space** refreshes every 15 seconds for mounted file systems that can be mapped directly to the drive. Encrypted volumes or volumes spanning multiple drives may be missing.
+
+</details>
+
+### CPU cores and threads
+
+Select **CPU** to compare the overall load with individual cores. Each card shows a physical core’s history and the current usage of its logical processors. Linux provides the thread mapping through `thread_siblings_list`.
+
+![CPU view with 32% overall usage and eight core charts, each showing two logical processors.](docs/screenshots/en/cpu.png)
+
+<details>
+<summary>GPU usage, temperature, power and video memory</summary>
+
+Select **GPU** to compare processing load with video memory usage. Readings come from `nvidia-smi` or available sysfs counters. A dash means the driver did not provide a value. The classic view retains Superlight’s original driver support.
+
+![GPU view showing 58% usage and 4.3 GiB of 8 GiB of video memory in use.](docs/screenshots/en/gpu.png)
+
+</details>
+
+<details>
+<summary>Network traffic by interface</summary>
+
+Select an interface under **Netzwerk**. Blue shows incoming traffic and pink shows outgoing traffic. The link speed is in Mbit/s. Transfer rates use bytes per second. Totals come from the interface’s sysfs counters.
+
+![Network chart for enp3s0 showing 28.5 MB/s received and 5.2 MB/s sent.](docs/screenshots/en/net.png)
+
+</details>
+
+<details>
+<summary>RAM and swap</summary>
+
+Select **RAM** to compare memory and swap usage on separate charts. Superlight supplies memory readings and CPU times. psutil provides CPU clock speed and temperature when available.
+
+![Memory view showing 17.3 GiB of RAM and 0.5 GiB of swap in use.](docs/screenshots/en/memory.png)
+
+</details>
+
+## Update or remove
+
+To update the installed copy, run these commands from the project directory.
+
+```sh
+git pull --ff-only
+./install.py
+```
+
+To remove Plus, delete the following directory and launcher. If `XDG_DATA_HOME` is set, use it in place of `~/.local/share`.
+
+- `~/.local/share/superlight-plus/`
+- `~/.local/share/applications/de.local.SuperlightPlus.desktop`
+
+Run the tests with `/usr/bin/python3 -B -m unittest -v`. Plus imports Superlight’s internal Python modules at runtime. Changes to those interfaces may require updates to `monitor.py`.
