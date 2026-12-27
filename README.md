@@ -46,9 +46,9 @@ Click a drive under **Drives**. In the example, `nvme1n1` was active **57%** of 
 
 ### CPU cores and threads
 
-Select **CPU** to compare the overall load with individual cores. Each card shows a physical core’s history and the current usage of its logical processors. Linux provides the thread mapping through `thread_siblings_list`.
+Select **CPU** to compare the overall load with individual cores. Each card shows the physical core’s average usage at the top and a separate 60-second chart for each logical processor below. The second thread appears in blue with the label **HT** for Intel Hyper-Threading or **SMT** on other processors. Linux provides the thread mapping through `thread_siblings_list`.
 
-![CPU view with 32% overall usage and eight core charts, each showing two logical processors.](docs/screenshots/en/cpu.png)
+![CPU view with 32% overall usage and 16 individual charts across eight cores. CPU 0 and CPU 8 share the first core.](docs/screenshots/en/cpu.png)
 
 <details>
 <summary>GPU usage, temperature, power and video memory</summary>

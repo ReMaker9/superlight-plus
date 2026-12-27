@@ -46,9 +46,9 @@ Klicke unter **Laufwerke** auf einen Datenträger. Im Beispiel war `nvme1n1` im 
 
 ### CPU-Kerne und Threads
 
-Wähle **CPU**, um die Gesamtauslastung mit den einzelnen Kernen zu vergleichen. Jede Karte zeigt den Verlauf eines physischen Kerns und die aktuelle Auslastung seiner logischen Prozessoren. Linux liefert die Zuordnung über `thread_siblings_list`.
+Wähle **CPU**, um die Gesamtauslastung mit den einzelnen Kernen zu vergleichen. Oben auf jeder Karte steht die mittlere Auslastung des physischen Kerns. Darunter hat jeder logische Prozessor einen eigenen 60-Sekunden-Verlauf. Bei Intel ist der zweite Thread blau mit **HT** für Hyper-Threading markiert, bei anderen Prozessoren mit **SMT**. Linux liefert die Zuordnung über `thread_siblings_list`.
 
-![CPU-Ansicht mit 32 % Gesamtauslastung und acht Kerndiagrammen mit jeweils zwei logischen Prozessoren.](docs/screenshots/cpu.png)
+![CPU-Ansicht mit 32 % Gesamtauslastung und 16 einzelnen Diagrammen für acht Kerne. CPU 0 und CPU 8 teilen sich den ersten Kern.](docs/screenshots/cpu.png)
 
 <details>
 <summary>GPU-Auslastung, Temperatur, Leistungsaufnahme und Grafikspeicher</summary>

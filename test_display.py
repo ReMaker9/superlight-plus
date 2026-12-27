@@ -2,6 +2,7 @@
 import ast
 from pathlib import Path
 from string import Formatter
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -13,6 +14,7 @@ gi.require_version("Gdk", "3.0")
 
 import charts
 import i18n
+import performance
 
 
 class LanguageTests(unittest.TestCase):
@@ -40,6 +42,20 @@ class LanguageTests(unittest.TestCase):
 
 
 class ChartTests(unittest.TestCase):
+    @patch("performance.Gtk.Grid")
+    @patch("performance.box")
+    @patch("performance.label")
+    def test_logical_processors_use_individual_charts(self, label, _box, _grid):
+        # A core with two threads and a core without a sibling.
+        model = SimpleNamespace(cpu_name="Intel", groups=[["cpu0", "cpu8"], ["cpu2"]],
+                                cores=["cpu0", "cpu2", "cpu8"])
+        view = Mock()
+        performance.View.processor(view, model)
+        keys = [call.args[0][0][0] for call in view.chart.call_args_list]
+        self.assertEqual(keys, ["cpu0", "cpu8", "cpu2"])
+        thread_labels = [call.args[0] for call in label.call_args_list if call.args[0].startswith("CPU ")]
+        self.assertEqual(thread_labels, ["CPU 0", "CPU 8  ·  HT", "CPU 2"])
+
     def test_scroll_and_scale(self):
         chart = Mock(mini=False, cursor=None, transition_start=101, previous_limit=100,
                      limit=1000, lines=[("value", (1, 0, 0))])

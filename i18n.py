@@ -28,6 +28,7 @@ GERMAN = {
     "Cores / Threads": "Kerne / Threads",
     "Overall usage": "Gesamtauslastung",
     "Usage per core": "Auslastung pro Kern",
+    "Cores and logical processors": "Kerne und logische Prozessoren",
     "Core {number}": "Kern {number}",
     "Memory": "Arbeitsspeicher",
     "Used": "Belegt",
