@@ -26,14 +26,18 @@ for name in ("monitor.py", "hardware.py", "charts.py", "performance.py", "style.
 desktop = f"""[Desktop Entry]
 Type=Application
 Name=Systemüberwachung Plus
-Comment=Live-Auslastung von Laufwerken, CPU, GPU, RAM und Netzwerk
+GenericName=Task Manager
+GenericName[de]=Taskmanager
+Comment=Task manager for monitoring drives, CPU, GPU, memory and network activity
+Comment[de]=Taskmanager für Laufwerke, CPU, GPU, RAM und Netzwerk
 Exec=/usr/bin/python3 -EsB "{destination / 'monitor.py'}"
 Icon=superlight
 Terminal=false
 StartupWMClass=de.local.SuperlightPlus
 StartupNotify=true
 Categories=System;Monitor;
-Keywords=Taskmanager;Hardware;SSD;HDD;Festplatte;Auslastung;CPU;GPU;Superlight;
+Keywords=Taskmanager;Task Manager;Task-Manager;System Monitor;Hardware;SSD;HDD;Drive;CPU;GPU;Superlight;
+Keywords[de]=Taskmanager;Task Manager;Task-Manager;Systemmonitor;Hardware;SSD;HDD;Festplatte;Auslastung;CPU;GPU;Superlight;
 """
 launcher.write_text(desktop, encoding="utf-8")
 if shutil.which("desktop-file-validate"):
