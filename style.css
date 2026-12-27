@@ -1,0 +1,67 @@
+headerbar.monitor {
+  background: #151c26;
+  border: none;
+  border-bottom: 1px solid #2a3442;
+  color: #eef4fa;
+  box-shadow: none;
+  min-height: 52px;
+  padding: 0 12px;
+}
+headerbar.monitor button, .performance button {
+  background: none;
+  box-shadow: none;
+  color: #a7b6c8;
+  border: 0;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+  border-radius: 7px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 20px;
+}
+headerbar.monitor button.titlebutton { padding: 3px; }
+headerbar.monitor button:hover, .performance button:hover { background: #263445; color: white; }
+headerbar.monitor button:checked, .performance button:checked { background: #22413f; color: #6ce9cf; }
+headerbar.monitor button.close:hover { background: #be4054; }
+headerbar.monitor .brand { font-weight: bold; font-size: 15px; color: #f0f5fa; text-shadow: none; }
+.performance, .performance viewport { background: #10161f; color: #ecf2fa; }
+.performance label, headerbar.monitor button label { color: inherit; text-shadow: none; }
+.performance { font-family: "Lato", "Noto Sans", sans-serif; font-size: 14px; }
+.performance .rail, .performance .rail viewport {
+  background: #151c26;
+  border-right: 1px solid #283240;
+}
+.performance .rail viewport { border: none; }
+.performance .device {
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  color: #ebf1f8;
+  font-size: 14px;
+}
+.performance .device:checked { background: #22323d; border-color: #3c5962; color: #fff; }
+.performance .device:checked .muted { color: #bfced9; }
+.performance .panel {
+  background: #19222e;
+  border: 1px solid #2a3646;
+  border-radius: 12px;
+  padding: 16px 19px;
+}
+.performance .compact { padding: 11px 13px; border-radius: 9px; }
+.performance .muted { color: #9baec3; font-weight: normal; font-size: 13px; }
+.performance .eyebrow { color: #95a8bd; font-size: 11px; font-weight: bold; letter-spacing: 1.3px; }
+.performance .title { font-size: 27px; font-weight: 800; }
+.performance .heading { font-size: 17px; font-weight: bold; }
+.performance .number { font-size: 21px; font-weight: bold; }
+.performance .strong { font-weight: bold; }
+.performance .live { color: #61dfbd; font-size: 13px; font-weight: bold; }
+.performance .warning { color: #ffcb82; }
+.performance .segments { background: #192330; padding: 3px; border-radius: 9px; }
+.performance .segments button { padding: 4px 12px; }
+.performance .segments button:checked { background: #314254; color: #f4f9ff; }
+.performance .link { color: #b6c6d9; font-size: 12px; padding: 3px 6px; }
+.performance .row { padding: 12px 15px; color: #ecf2fa; font-size: 14px; }
+.performance .row:hover { background: #253546; }
+.performance scrollbar slider { background: #415166; border: 0; min-width: 5px; }
+.performance scrollbar, .performance scrollbar trough { background: transparent; border: 0; }
