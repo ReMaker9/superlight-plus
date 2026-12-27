@@ -49,6 +49,7 @@ headerbar.monitor .brand { font-weight: bold; font-size: 15px; color: #f0f5fa; t
   padding: 16px 19px;
 }
 .performance .compact { padding: 11px 13px; border-radius: 9px; }
+.performance .thread { padding: 8px 12px; border-radius: 9px; }
 .performance .muted { color: #9baec3; font-weight: normal; font-size: 13px; }
 .performance .eyebrow { color: #95a8bd; font-size: 11px; font-weight: bold; letter-spacing: 1.3px; }
 .performance .title { font-size: 27px; font-weight: 800; }

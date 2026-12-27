@@ -52,9 +52,11 @@ class ChartTests(unittest.TestCase):
         view = Mock()
         performance.View.processor(view, model)
         keys = [call.args[0][0][0] for call in view.chart.call_args_list]
-        self.assertEqual(keys, ["cpu0", "cpu8", "cpu2"])
-        thread_labels = [call.args[0] for call in label.call_args_list if call.args[0].startswith("CPU ")]
-        self.assertEqual(thread_labels, ["CPU 0", "CPU 8  ·  HT", "CPU 2"])
+        self.assertEqual(keys, ["cpu0", "cpu2", "cpu8"])
+        self.assertEqual(_grid.call_count, 2)
+        thread_labels = [call.args[0] for call in label.call_args_list if call.args[0].startswith("CPU ") and call.args[0][4:].isdigit()]
+        self.assertEqual(thread_labels, ["CPU 0", "CPU 2", "CPU 8"])
+        label.assert_any_call("HT 1", "strong")
 
     def test_scroll_and_scale(self):
         chart = Mock(mini=False, cursor=None, transition_start=101, previous_limit=100,

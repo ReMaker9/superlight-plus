@@ -133,31 +133,34 @@ class View:
                    (tr("Avg. clock speed"), "freq", lambda v: unit(v, "GHz", 2), None),
                    (tr("Temperature"), "temp", lambda v: unit(v, "°C"), None),
                    (tr("Cores / Threads"), "", lambda _: f"{len(m.groups)} / {len(m.cores)}", None))
-        self.graph(tr("Overall usage"), [("cpu", CPU, "")], 100)
-        multi = any(len(group) > 1 for group in m.groups)
-        heading = tr("Cores and logical processors") if multi else tr("Usage per core")
-        self.body.add(label(heading, "heading"))
-        sibling_label = "HT" if "intel" in m.cpu_name.lower() else "SMT"
-        grid = Gtk.Grid(column_homogeneous=True, column_spacing=10, row_spacing=10)
-        for index, siblings in enumerate(m.groups):
-            key = f"core{index}"
-            panel = box(True, 5, "panel compact")
-            head = box()
-            head.pack_start(label(tr("Core {number}").format(number=index + 1), "strong"), True, True, 0)
-            head.add(self.value(key, css="strong"))
-            panel.add(head)
-            for position, name in enumerate(siblings):
-                tint = RAM if position else CPU
-                title = "CPU " + name[3:]
+        self.graph(tr("Overall usage"), [("cpu", CPU, "")], 88)
+        intel = "intel" in m.cpu_name.lower()
+        # Keep each sibling in the same column as its physical core, even on
+        # hybrid CPUs where some cores have only one logical processor.
+        depth = max(map(len, m.groups), default=0)
+        for position in range(depth):
+            tint = RAM if position else CPU
+            heading = tr("CPU cores") if not position else ("Hyper-Threading" if intel else "SMT")
+            section = box(True, 8)
+            section.add(label(heading, "heading"))
+            grid = Gtk.Grid(column_homogeneous=True, column_spacing=10, row_spacing=8)
+            for index, siblings in enumerate(m.groups):
+                if position >= len(siblings):
+                    continue
+                name = siblings[position]
+                title = tr("Core {number}").format(number=index + 1)
                 if position:
-                    title += "  ·  " + sibling_label
-                line = box()
-                line.pack_start(label(title, "muted"), True, True, 0)
-                line.add(self.value(name, tint=tint, css="strong"))
-                panel.add(line)
-                panel.add(self.chart([(name, tint)], 32 if multi else 48, mini=True))
-            grid.attach(panel, index % 4, index // 4, 1, 1)
-        self.body.add(grid)
+                    title = ("HT" if intel else "SMT") + f" {index + 1}"
+                panel = box(True, 5, "panel thread")
+                head = box(spacing=8)
+                head.add(label(title, "strong"))
+                head.pack_start(label("CPU " + name[3:], "muted"), True, True, 0)
+                head.add(self.value(name, tint=tint, css="strong"))
+                panel.add(head)
+                panel.add(self.chart([(name, tint)], 34 if depth > 1 else 48, mini=True))
+                grid.attach(panel, index % 4, index // 4, 1, 1)
+            section.add(grid)
+            self.body.add(section)
 
     def memory(self, m):
         self.title(tr("Memory"), gib(m.history[-1][1]["total"]) + " RAM")
