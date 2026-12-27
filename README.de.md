@@ -6,7 +6,7 @@ Sieh auf einen Blick, welches Laufwerk gerade beschäftigt ist, wie viele Daten 
 
 ![Übersicht mit sechs Laufwerken, eigenen Aktivitätsdiagrammen und getrennten Lese- und Schreibraten.](docs/screenshots/drives.png)
 
-Die Screenshots zeigen Beispieldaten.
+Die Screenshots zeigen Beispieldaten. Leistungsansicht und Starter übernehmen automatisch die Sprache von Linux Mint. Sie unterstützen Deutsch und Englisch. Für andere Sprachen ist Englisch die Voreinstellung. Nach einem Sprachwechsel in Mint meldest du dich ab und wieder an und öffnest das Programm erneut.
 
 ## Installation unter Linux Mint Cinnamon
 
@@ -26,7 +26,7 @@ Der ursprüngliche Superlight-Starter bleibt erhalten. Plus übernimmt die Ansic
 
 ## Die Leistungsansicht
 
-Wähle unter **Leistung** ein Gerät in der Seitenleiste aus. Die Diagramme zeigen die letzten 60 Sekunden und aktualisieren sich etwa einmal pro Sekunde. Für die ersten Raten braucht die Anwendung zwei Messpunkte. Bewege den Mauszeiger über ein großes Diagramm, um frühere Werte abzulesen.
+Wähle unter **Leistung** ein Gerät in der Seitenleiste aus. Die Diagramme zeigen die letzten 60 Sekunden und bewegen sich flüssig zwischen den Messpunkten. Die Hardware wird etwa einmal pro Sekunde abgefragt. Wenn du das Fenster minimierst oder den Reiter wechselst, pausiert die Animation. Für die ersten Raten braucht die Anwendung zwei Messpunkte. Bewege den Mauszeiger über ein großes Diagramm, um frühere Werte abzulesen.
 
 ### Aktive Zeit und Datendurchsatz
 

@@ -10,6 +10,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, GObject
 from superlight import application
 
+from i18n import tr
 from performance import Performance, box, label, style
 
 APP_ID = "de.local.SuperlightPlus"
@@ -18,16 +19,16 @@ APP_ID = "de.local.SuperlightPlus"
 class Window(application.SuperlightWindow):
     def __init__(self, app):
         super().__init__(app)
-        self.set_title("Systemüberwachung Plus")
+        self.set_title(tr("System Monitor Plus"))
         display = Gdk.Display.get_default()
         screen = display.get_primary_monitor() or display.get_monitor(0)
         area = screen.get_workarea()
         self.set_default_size(min(1150, area.width - 50), min(810, area.height - 70))
         self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
         self.performance = Performance()
-        self.stack.add_titled(self.performance, "performance", "Leistung")
+        self.stack.add_titled(self.performance, "performance", tr("Performance"))
         self.stack.child_set_property(self.performance, "position", 0)
-        self.stack.child_set_property(self.resources, "title", "Klassisch")
+        self.stack.child_set_property(self.resources, "title", tr("Classic"))
         self.stack.child_set_property(self.resources, "position", -1)
         self.performance.show_all()
         for page in self.stack.get_children():
@@ -40,7 +41,7 @@ class Window(application.SuperlightWindow):
         header = style(self.get_titlebar(), "monitor")
         brand = box(spacing=10)
         brand.add(Gtk.Image.new_from_icon_name("superlight", Gtk.IconSize.LARGE_TOOLBAR))
-        brand.add(label("Systemüberwachung Plus", "brand"))
+        brand.add(label(tr("System Monitor Plus"), "brand"))
         header.pack_start(brand)
         switcher = Gtk.StackSwitcher(stack=self.stack, spacing=4)
         switcher.get_style_context().remove_class("linked")
@@ -87,6 +88,6 @@ class MonitorApplication(application.SuperlightApplication):
 
 if __name__ == "__main__":
     GLib.set_prgname(APP_ID)
-    GLib.set_application_name("Systemüberwachung Plus")
+    GLib.set_application_name(tr("System Monitor Plus"))
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     sys.exit(MonitorApplication().run(sys.argv))

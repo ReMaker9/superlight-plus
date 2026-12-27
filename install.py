@@ -6,8 +6,10 @@ import shutil
 import subprocess
 import sys
 
+from i18n import tr
+
 if os.geteuid() == 0:
-    sys.exit("Bitte ohne sudo im eigenen Benutzerkonto ausführen.")
+    sys.exit(tr("Run this installer as your desktop user without sudo."))
 
 source = Path(__file__).resolve().parent
 data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
@@ -18,14 +20,15 @@ subprocess.run(["/usr/bin/python3", "-EsB", "-c",
                 "import cairo, psutil; from superlight.application import SuperlightWindow"], check=True)
 destination.mkdir(parents=True, exist_ok=True)
 applications.mkdir(parents=True, exist_ok=True)
-for name in ("monitor.py", "hardware.py", "charts.py", "performance.py", "style.css"):
+for name in ("i18n.py", "monitor.py", "hardware.py", "charts.py", "performance.py", "style.css"):
     target = destination / name
     shutil.copyfile(source / name, target)
     target.chmod(0o755 if name == "monitor.py" else 0o644)
 
 desktop = f"""[Desktop Entry]
 Type=Application
-Name=Systemüberwachung Plus
+Name=System Monitor Plus
+Name[de]=Systemüberwachung Plus
 GenericName=Task Manager
 GenericName[de]=Taskmanager
 Comment=Task manager for monitoring drives, CPU, GPU, memory and network activity

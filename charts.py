@@ -1,9 +1,13 @@
 """Small GTK/Cairo charts. All plots use the same monotonic time axis."""
+import locale
+import time
+
 import cairo
 from gi.repository import Gdk, Gtk
 from superlight.common_graphs import nice_maximum, time_to_x
 
 from hardware import SPAN
+from i18n import tr
 
 CPU = "#52dec2"
 RAM = "#72afff"
@@ -11,6 +15,15 @@ GPU = "#bb98ff"
 DISK = "#f4b65d"
 NET = "#60c9ff"
 SECOND = "#f58dba"
+DECIMAL = locale.localeconv()["decimal_point"]
+TRANSITION = 0.24
+MAX_GAP = 2.5
+
+
+def ease(elapsed):
+    """Ease the newest segment into place without modifying any measurement."""
+    t = min(1.0, max(0.0, elapsed / TRANSITION))
+    return t * t * (3 - 2 * t)
 
 
 def color(hexcode):
@@ -25,6 +38,10 @@ class Chart(Gtk.DrawingArea):
         self.mini = mini
         self.samples = []
         self.limit = 100
+        self.previous_limit = self.limit
+        self.scale_label = None
+        self.transition_start = 0
+        self.last_frame = 0
         self.cursor = None
         self.connect("draw", self.paint)
         if not mini:
@@ -33,11 +50,31 @@ class Chart(Gtk.DrawingArea):
             self.connect("leave-notify-event", self.pointer)
 
     def update(self, samples):
+        if self.samples and self.samples[-1][0] != samples[-1][0]:
+            self.transition_start = time.monotonic()
         self.samples = samples
         if self.rates:
-            peak = max((values.get(key) or 0 for _, values in samples for key, _ in self.lines), default=0)
+            self.previous_limit = self.limit
+            start = samples[-1][0] - SPAN
+            peak = max((values.get(key) or 0 for stamp, values in samples
+                        if stamp >= start for key, _ in self.lines), default=0)
             self.limit = nice_maximum(peak, 1000)
+            if self.scale_label is not None:
+                self.scale_label.set_text(rate(self.limit))
         self.queue_draw()
+
+    def animate(self, now):
+        if not self.samples or not self.get_mapped():
+            return
+        # Limit the redraw rate even on high-refresh monitors. Between readings
+        # the small plots can wait until they have moved a fraction of a pixel.
+        width = self.get_allocated_width() * self.get_scale_factor()
+        elapsed = now - self.last_frame
+        if elapsed < 0.031:
+            return
+        if self.last_frame < self.transition_start + TRANSITION or elapsed * width >= SPAN * 0.35:
+            self.last_frame = now
+            self.queue_draw()
 
     def pointer(self, widget, event):
         self.cursor = None if event.type == Gdk.EventType.LEAVE_NOTIFY else event.x
@@ -67,7 +104,11 @@ class Chart(Gtk.DrawingArea):
             cr.stroke()
         if not self.samples:
             return
-        now = self.samples[-1][0]
+        now = time.monotonic()
+        progress = ease(now - self.transition_start)
+        newest = self.samples[-1][0]
+        # Blend screen positions when a peak changes the throughput scale.
+        scale = (1 - progress) / self.previous_limit + progress / self.limit
         cr.set_line_join(cairo.LINE_JOIN_ROUND)
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
         for key, rgb in self.lines:
@@ -75,15 +116,21 @@ class Chart(Gtk.DrawingArea):
             last = None
             for stamp, values in self.samples:
                 value = values.get(key)
-                if value is None or (last and stamp - last > 2.5):
+                if value is None or (last is not None and stamp - last > MAX_GAP):
                     self.segment(cr, points, rgb, h)
                     points = []
                 if value is not None:
                     x = time_to_x(now - stamp, w - 4, SPAN) + 2
-                    points.append((x, h - 2 - (h - 4) * value / self.limit))
+                    y = h - 2 - (h - 4) * value * (1 / self.limit if stamp == newest else scale)
+                    if stamp == newest and points and progress < 1:
+                        previous = h - 2 - (h - 4) * self.samples[-2][1][key] / self.previous_limit
+                        y = previous + (y - previous) * progress
+                    points.append((x, y))
                 last = stamp
+            if points and now - newest <= MAX_GAP:
+                points.append((w - 2, points[-1][1]))
             self.segment(cr, points, rgb, h)
-            if points:
+            if points and now - newest <= MAX_GAP:
                 cr.set_source_rgb(*rgb)
                 cr.arc(*points[-1], 1.8 if self.mini else 3, 0, 6.284)
                 cr.fill()
@@ -97,7 +144,7 @@ class Chart(Gtk.DrawingArea):
                 cr.move_to(x, 0)
                 cr.line_to(x, h)
                 cr.stroke()
-                text = [f"vor {round(now-stamp)} s"]
+                text = [tr("{seconds} s ago").format(seconds=round(now - stamp))]
                 for key, _ in self.lines:
                     value = values.get(key)
                     text.append(rate(value) if self.rates else percent(value))
@@ -136,7 +183,7 @@ class Chart(Gtk.DrawingArea):
 def unit(value, suffix, digits=0):
     if value is None:
         return "—"
-    return f"{value:.{digits}f}".replace(".", ",") + " " + suffix
+    return f"{value:.{digits}f}".replace(".", DECIMAL) + " " + suffix
 
 
 def percent(value):

@@ -6,7 +6,7 @@ See which drive is busy, how much it reads and writes, and what each CPU core is
 
 ![Drive overview with six drives, individual activity charts and separate read and write rates.](docs/screenshots/en/drives.png)
 
-The screenshots use sample data. The English labels are translations for this guide. The installed performance view is in German.
+The screenshots use sample data. The performance view and launcher follow Linux Mint’s language settings automatically. German and English are supported, with English as the fallback. After changing the system language, sign out and back in, then reopen the app.
 
 ## Install on Linux Mint Cinnamon
 
@@ -20,17 +20,17 @@ cd superlight-plus
 ./install.py
 ```
 
-Open the Mint menu, type **taskmanager** and select **Systemüberwachung Plus**. To try the app before installing it, run `./monitor.py` from the project directory.
+Open the Mint menu, type **taskmanager** and select **System Monitor Plus**. To try the app before installing it, run `./monitor.py` from the project directory.
 
 The original Superlight launcher stays available. Plus reuses Superlight’s apps, processes, storage and classic resource views. It reads your Superlight preferences and keeps changes to those preferences local to the current Plus session.
 
 ## Explore the performance view
 
-Select a device in the sidebar under **Leistung**. Charts cover the last 60 seconds and update about once a second. Rates need two samples to appear. Move the pointer over a large chart to inspect an earlier reading.
+Select a device in the sidebar under **Performance**. Charts show the last 60 seconds and scroll smoothly between readings. Hardware is sampled about once a second. Animation pauses when you minimize the window or switch tabs. Rates need two samples to appear. Move the pointer over a large chart to inspect an earlier reading.
 
 ### Drive activity and throughput
 
-Click a drive under **Laufwerke**. In the example, `nvme1n1` was active **57%** of the last interval, reading **214 MB/s** and writing **129 MB/s**. The **64%** at the bottom describes how full the mounted file system is.
+Click a drive under **Drives**. In the example, `nvme1n1` was active **57%** of the last interval, reading **214 MB/s** and writing **129 MB/s**. The **64%** at the bottom describes how full the mounted file system is.
 
 ![NVMe drive with separate charts for active time and throughput, a 0.72 ms average response time and 720 GB free on /home.](docs/screenshots/en/disk.png)
 
@@ -62,7 +62,7 @@ Select **GPU** to compare processing load with video memory usage. Readings come
 <details>
 <summary>Network traffic by interface</summary>
 
-Select an interface under **Netzwerk**. Blue shows incoming traffic and pink shows outgoing traffic. The link speed is in Mbit/s. Transfer rates use bytes per second. Totals come from the interface’s sysfs counters.
+Select an interface under **Network**. Blue shows incoming traffic and pink shows outgoing traffic. The link speed is in Mbit/s. Transfer rates use bytes per second. Totals come from the interface’s sysfs counters.
 
 ![Network chart for enp3s0 showing 28.5 MB/s received and 5.2 MB/s sent.](docs/screenshots/en/net.png)
 
