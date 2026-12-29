@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 IT-Service Herzog
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Language and chart tests that run without a display server."""
 import ast
 from pathlib import Path

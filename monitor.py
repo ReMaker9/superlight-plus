@@ -1,4 +1,7 @@
 #!/usr/bin/python3
+# SPDX-FileCopyrightText: 2026 IT-Service Herzog
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Start a separate Superlight window with a live hardware view."""
 import signal
 import sys
@@ -84,6 +87,18 @@ class MonitorApplication(application.SuperlightApplication):
             self.window = Window(self)
         self.window.show_all()
         self.window.present()
+
+    def show_about(self):
+        dialog = Gtk.AboutDialog(
+            transient_for=self.window, modal=True, program_name=tr("System Monitor Plus"),
+            logo_icon_name="superlight", website="https://github.com/ReMaker9/superlight-plus",
+            copyright="Plus © 2026 IT-Service Herzog\nSuperlight © 2026 Superlight",
+            comments=tr("Independent extension of Superlight {version}").format(version=application.VERSION)
+            + "\n" + tr("Redistributable under GPL-3.0-or-later. No warranty where permitted by law."),
+            license=Path(__file__).with_name("LICENSE").read_text(encoding="utf-8"),
+        )
+        dialog.connect("response", lambda window, _response: window.destroy())
+        dialog.present()
 
 
 if __name__ == "__main__":

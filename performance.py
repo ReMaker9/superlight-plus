@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 IT-Service Herzog
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """The live performance page. Only the GTK main thread touches widgets."""
 import copy
 from concurrent.futures import ThreadPoolExecutor

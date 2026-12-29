@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 IT-Service Herzog
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Read-only hardware sampling for the Superlight performance view."""
 import csv
 import json

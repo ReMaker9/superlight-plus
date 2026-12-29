@@ -1,6 +1,6 @@
 # System Monitor Plus for Linux Mint
 
-**English** · [Deutsch](README.de.md)
+**English** · [Deutsch](README.de.md) · [GPL-3.0-or-later](#license) · [Third-party notices](THIRD_PARTY.md)
 
 See which drive is busy, how much it reads and writes, and what each CPU core is doing. System Monitor Plus adds a live performance view to [Superlight](https://github.com/xapp-project/superlight), Linux Mint’s system monitor.
 
@@ -92,3 +92,12 @@ To remove Plus, delete the following directory and launcher. If `XDG_DATA_HOME` 
 - `~/.local/share/applications/de.local.SuperlightPlus.desktop`
 
 Run the tests with `/usr/bin/python3 -B -m unittest -v`. Plus imports Superlight’s internal Python modules at runtime. Changes to those interfaces may require updates to `monitor.py`.
+
+## License
+
+**System Monitor Plus © 2026 IT-Service Herzog**<br>
+**Superlight © 2026 Superlight** · [Upstream source and copyright](https://github.com/xapp-project/superlight/blob/1.0.11/debian/copyright)
+
+You may use, modify and redistribute System Monitor Plus under the [GNU General Public License](LICENSE), version 3 or, at your option, any later version (**GPL-3.0-or-later**). This covers the project code, tests, documentation and original contributions to the screenshots. The software comes without warranty to the extent permitted by law.
+
+Plus is an independent extension. On 27 December 2026 it added a performance view, hardware sampling and navigation to the interface provided by the installed Superlight package. On 29 December 2026 it added its own license notices and About dialog. See [third-party notices](THIRD_PARTY.md) for the original icon, system packages and external tools.

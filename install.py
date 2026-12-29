@@ -1,4 +1,7 @@
 #!/usr/bin/python3
+# SPDX-FileCopyrightText: 2026 IT-Service Herzog
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Install Superlight Plus for the current desktop user."""
 from pathlib import Path
 import os
@@ -20,7 +23,8 @@ subprocess.run(["/usr/bin/python3", "-EsB", "-c",
                 "import cairo, psutil; from superlight.application import SuperlightWindow"], check=True)
 destination.mkdir(parents=True, exist_ok=True)
 applications.mkdir(parents=True, exist_ok=True)
-for name in ("i18n.py", "monitor.py", "hardware.py", "charts.py", "performance.py", "style.css"):
+for name in ("i18n.py", "monitor.py", "hardware.py", "charts.py", "performance.py", "style.css",
+             "LICENSE", "THIRD_PARTY.md"):
     target = destination / name
     shutil.copyfile(source / name, target)
     target.chmod(0o755 if name == "monitor.py" else 0o644)

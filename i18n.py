@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 IT-Service Herzog
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Use the same language preferences as GTK and the desktop launcher."""
 from gi.repository import GLib
 
@@ -14,6 +17,9 @@ def choose_language(preferences):
 
 GERMAN = {
     "System Monitor Plus": "Systemüberwachung Plus",
+    "Independent extension of Superlight {version}": "Unabhängige Erweiterung von Superlight {version}",
+    "Redistributable under GPL-3.0-or-later. No warranty where permitted by law.":
+        "Weitergabe unter GPL-3.0-or-later erlaubt. Ohne Gewährleistung, soweit gesetzlich zulässig.",
     "Performance": "Leistung",
     "Classic": "Klassisch",
     "Run this installer as your desktop user without sudo.": "Bitte ohne sudo im eigenen Benutzerkonto ausführen.",

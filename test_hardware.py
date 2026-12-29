@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 IT-Service Herzog
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch

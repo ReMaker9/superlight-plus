@@ -1,6 +1,6 @@
 # Systemüberwachung Plus für Linux Mint
 
-[English](README.md) · **Deutsch**
+[English](README.md) · **Deutsch** · [GPL-3.0-or-later](#lizenz) · [Drittsoftware](THIRD_PARTY.md)
 
 Sieh auf einen Blick, welches Laufwerk gerade beschäftigt ist, wie viele Daten es liest und schreibt und wie stark die einzelnen CPU-Kerne ausgelastet sind. Systemüberwachung Plus erweitert [Superlight](https://github.com/xapp-project/superlight), die Systemüberwachung von Linux Mint, um eine Live-Ansicht.
 
@@ -92,3 +92,12 @@ Zum Entfernen von Plus löschst du den folgenden Ordner und den Starter. Falls `
 - `~/.local/share/applications/de.local.SuperlightPlus.desktop`
 
 Die Tests startest du mit `/usr/bin/python3 -B -m unittest -v`. Plus lädt beim Start interne Python-Module von Superlight. Bei Änderungen dieser Schnittstellen kann eine Anpassung von `monitor.py` nötig sein.
+
+## Lizenz
+
+**Systemüberwachung Plus © 2026 IT-Service Herzog**<br>
+**Superlight © 2026 Superlight** · [Quellprojekt und Urheberrechtshinweis](https://github.com/xapp-project/superlight/blob/1.0.11/debian/copyright)
+
+Du darfst Systemüberwachung Plus unter der [GNU General Public License](LICENSE) in Version 3 oder nach deiner Wahl jeder späteren Version nutzen, verändern und weitergeben (**GPL-3.0-or-later**). Das gilt für den Projektcode, die Tests, die Dokumentation und die eigenen Beiträge zu den Screenshots. Die Software wird ohne Gewährleistung bereitgestellt, soweit gesetzlich zulässig.
+
+Plus ist eine unabhängige Erweiterung. Am 27. Dezember 2026 kamen die Leistungsansicht, die Hardwaremessung und die Navigation zur Oberfläche des installierten Superlight-Pakets hinzu. Am 29. Dezember 2026 folgten eigene Lizenzhinweise und ein Info-Dialog. Die [Hinweise zu Drittsoftware](THIRD_PARTY.md) nennen die Herkunft des Symbols und die Lizenzen der Systempakete und externen Werkzeuge.

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 IT-Service Herzog
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Small GTK/Cairo charts. All plots use the same monotonic time axis."""
 import locale
 import time
