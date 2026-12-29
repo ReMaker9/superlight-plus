@@ -1,0 +1,7 @@
+superlight-plus (1.0.0) stable; urgency=medium
+
+  * First packaged release for Linux Mint.
+  * Monitor CPU threads, memory, GPUs, drives and network interfaces.
+  * Provide English and German desktop entries and a standalone dashboard.
+
+ -- IT-Service Herzog <17544107+ReMaker9@users.noreply.github.com>  Tue, 29 Dec 2026 15:37:00 +0100

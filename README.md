@@ -10,9 +10,20 @@ The screenshots use sample data. The performance view and launcher follow Linux 
 
 ## Install on Linux Mint Cinnamon
 
-Tested on **Linux Mint 27 Cinnamon with Superlight 1.0.11 and a GeForce RTX 4070**. Git is needed for cloning. Plus uses system Python 3.10 or later with GTK 3, PyGObject, Cairo and psutil. If dependencies are missing, the installer lists the Mint packages `python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 python3-psutil`. GPU utilities are optional.
+1. Under **Assets** on the [latest GitHub release](https://github.com/ReMaker9/superlight-plus/releases/latest), download `superlight-plus_…_all.deb`.
+2. Double-click the file, select **Install Package** and confirm the password prompt.
+3. Search for **taskmanager** in the Mint menu and open **System Monitor Plus**.
 
-Run these commands as your desktop user, without sudo.
+The package installs Plus for all users. Mint checks the Python and GTK dependencies and can fetch missing packages from your configured repositories. Git and extra GPU tools are optional. Tested on **Linux Mint 27 Cinnamon with Superlight 1.0.11 and a GeForce RTX 4070**.
+
+**Switching from an older `install.py` installation** · Close Plus and [update the per-user installation](#update-or-remove) once in your existing project directory. Its launcher will then use the system version when installed. Alternatively, move the personal `.desktop` file listed below out of the applications directory.
+
+The original Superlight launcher stays available. Without Superlight, Plus opens a standalone performance window. With Superlight, Plus reuses its apps, processes, storage and classic resource views. It reads your Superlight preferences and keeps changes to those preferences local to the current Plus session.
+
+<details>
+<summary>Optional per-user installation or local package build</summary>
+
+For a per-user installation, you need Git, system Python 3.10 or later, `python3-gi`, `python3-gi-cairo`, `python3-cairo`, `gir1.2-gtk-3.0` and `python3-psutil`. Run the following without sudo.
 
 ```sh
 git clone https://github.com/ReMaker9/superlight-plus.git
@@ -20,9 +31,9 @@ cd superlight-plus
 ./install.py
 ```
 
-Open the Mint menu, type **taskmanager** and select **System Monitor Plus**. To try the app before installing it, run `./monitor.py` from the project directory.
+Run `./monitor.py` to try Plus directly from the project directory. To build the package, install Python 3, `dpkg-dev` and `desktop-file-utils`, then run `./build-deb.py` in the project directory. Find the package and SHA-256 checksum in `dist/`.
 
-The original Superlight launcher stays available. Without Superlight, Plus opens a standalone performance window. With Superlight, Plus reuses its apps, processes, storage and classic resource views. It reads your Superlight preferences and keeps changes to those preferences local to the current Plus session.
+</details>
 
 ## Explore the performance view
 
@@ -95,14 +106,16 @@ Select **RAM** to compare memory and swap usage on separate charts. Superlight o
 
 ## Update or remove
 
-To update the installed copy, run these commands from the project directory.
+**DEB package** · Close Plus and double-click the newer `.deb` file to upgrade. To uninstall, remove `superlight-plus` in your package manager. Any per-user installation stays in place.
+
+**Per-user installation** · To update, run these commands in the project directory.
 
 ```sh
 git pull --ff-only
 ./install.py
 ```
 
-To remove Plus, delete the following directory and launcher. If `XDG_DATA_HOME` is set, use it in place of `~/.local/share`.
+To remove the per-user copy, delete the following directory and launcher. If `XDG_DATA_HOME` is set, use it in place of `~/.local/share`.
 
 - `~/.local/share/superlight-plus/`
 - `~/.local/share/applications/de.local.SuperlightPlus.desktop`

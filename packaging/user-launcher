@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 IT-Service Herzog
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# A per-user desktop entry takes precedence over the package entry in Mint.
+if [ -x /usr/bin/superlight-plus ]; then
+    exec /usr/bin/superlight-plus "$@"
+fi
+exec /usr/bin/python3 -EsB "${0%/*}/monitor.py" "$@"

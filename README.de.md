@@ -10,9 +10,20 @@ Die Screenshots zeigen Beispieldaten. Leistungsansicht und Starter übernehmen a
 
 ## Installation unter Linux Mint Cinnamon
 
-Getestet mit **Linux Mint 27 Cinnamon, Superlight 1.0.11 und einer GeForce RTX 4070**. Zum Klonen brauchst du Git. Plus nutzt das System-Python ab 3.10 mit GTK 3, PyGObject, Cairo und psutil. Fehlen Abhängigkeiten, nennt der Installer die Mint-Pakete `python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 python3-psutil`. Die GPU-Werkzeuge sind optional.
+1. Lade unter **[GitHub Releases](https://github.com/ReMaker9/superlight-plus/releases/latest)** die Datei `superlight-plus_…_all.deb` aus **Assets** herunter.
+2. Öffne die Datei per Doppelklick, wähle **Paket installieren** und bestätige die Passwortabfrage.
+3. Suche im Mint-Menü nach **taskmanager** und öffne **Systemüberwachung Plus**.
 
-Führe diese Befehle in deinem Benutzerkonto ohne sudo aus.
+Das Paket installiert Plus für alle Benutzer. Mint prüft die benötigten Python- und GTK-Pakete und kann fehlende Abhängigkeiten über die Paketquellen beziehen. Git und zusätzliche GPU-Werkzeuge sind für die Installation optional. Getestet unter **Linux Mint 27 Cinnamon mit Superlight 1.0.11 und einer GeForce RTX 4070**.
+
+**Wechsel von einer älteren Installation mit `install.py`** · Beende Plus und führe im bisherigen Projektordner einmal die [Aktualisierung der persönlichen Installation](#aktualisieren-oder-entfernen) aus. So verwendet der persönliche Starter nach der Paketinstallation die systemweite Version. Alternativ kannst du die unten genannte persönliche `.desktop`-Datei aus dem Anwendungsordner verschieben.
+
+Der ursprüngliche Superlight-Starter bleibt erhalten. Ohne Superlight öffnet Plus die Leistungsansicht als eigenes Fenster. Mit Superlight übernimmt Plus die Ansichten für Anwendungen, Prozesse, Datenträger und klassische Diagramme. Die Einstellungen von Superlight werden eingelesen. Änderungen daran gelten nur für die laufende Plus-Sitzung.
+
+<details>
+<summary>Optional im eigenen Benutzerkonto installieren oder das Paket selbst bauen</summary>
+
+Für die persönliche Installation brauchst du Git, das System-Python ab 3.10, `python3-gi`, `python3-gi-cairo`, `python3-cairo`, `gir1.2-gtk-3.0` und `python3-psutil`. Führe die Befehle ohne sudo aus.
 
 ```sh
 git clone https://github.com/ReMaker9/superlight-plus.git
@@ -20,9 +31,9 @@ cd superlight-plus
 ./install.py
 ```
 
-Öffne das Mint-Menü, tippe **taskmanager** ein und wähle **Systemüberwachung Plus**. Zum Ausprobieren vor der Installation kannst du im Projektordner auch `./monitor.py` starten.
+Mit `./monitor.py` kannst du Plus direkt aus dem Projektordner starten. Für den Paketbau brauchst du Python 3, `dpkg-dev` und `desktop-file-utils`. Führe `./build-deb.py` im Projektordner aus. Das Paket und die SHA-256-Prüfsumme liegen danach in `dist/`.
 
-Der ursprüngliche Superlight-Starter bleibt erhalten. Ohne Superlight öffnet Plus die Leistungsansicht als eigenes Fenster. Mit Superlight übernimmt Plus die Ansichten für Anwendungen, Prozesse, Datenträger und klassische Diagramme. Die Einstellungen von Superlight werden eingelesen. Änderungen daran gelten nur für die laufende Plus-Sitzung.
+</details>
 
 ## Die Leistungsansicht
 
@@ -95,14 +106,16 @@ Wähle **RAM**, um die Belegung von Arbeitsspeicher und Auslagerungsspeicher in 
 
 ## Aktualisieren oder entfernen
 
-Für ein Update der installierten Kopie führst du im Projektordner diese Befehle aus.
+**DEB-Paket** · Beende Plus und öffne die neuere `.deb`-Datei per Doppelklick. Zum Entfernen deinstallierst du `superlight-plus` über die Paketverwaltung. Eine vorhandene persönliche Installation bleibt erhalten.
+
+**Persönliche Installation** · Führe für ein Update im Projektordner diese Befehle aus.
 
 ```sh
 git pull --ff-only
 ./install.py
 ```
 
-Zum Entfernen von Plus löschst du den folgenden Ordner und den Starter. Falls `XDG_DATA_HOME` gesetzt ist, verwende diesen Pfad anstelle von `~/.local/share`.
+Zum Entfernen der persönlichen Kopie löschst du den folgenden Ordner und den Starter. Falls `XDG_DATA_HOME` gesetzt ist, verwende diesen Pfad anstelle von `~/.local/share`.
 
 - `~/.local/share/superlight-plus/`
 - `~/.local/share/applications/de.local.SuperlightPlus.desktop`
