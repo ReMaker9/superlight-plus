@@ -10,7 +10,7 @@ The screenshots use sample data. The performance view and launcher follow Linux 
 
 ## Install on Linux Mint Cinnamon
 
-Tested on **Linux Mint 27 Cinnamon with Superlight 1.0.11**. You need Git, the installed Superlight package, system Python 3 with PyGObject, GTK 3, Cairo and psutil, and `lsblk` for drive information. NVIDIA monitoring uses `nvidia-smi`.
+Tested on **Linux Mint 27 Cinnamon with Superlight 1.0.11 and a GeForce RTX 4070**. Git is needed for cloning. Plus uses system Python 3.10 or later with GTK 3, PyGObject, Cairo and psutil. If dependencies are missing, the installer lists the Mint packages `python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 python3-psutil`. GPU utilities are optional.
 
 Run these commands as your desktop user, without sudo.
 
@@ -22,7 +22,7 @@ cd superlight-plus
 
 Open the Mint menu, type **taskmanager** and select **System Monitor Plus**. To try the app before installing it, run `./monitor.py` from the project directory.
 
-The original Superlight launcher stays available. Plus reuses Superlight’s apps, processes, storage and classic resource views. It reads your Superlight preferences and keeps changes to those preferences local to the current Plus session.
+The original Superlight launcher stays available. Without Superlight, Plus opens a standalone performance window. With Superlight, Plus reuses its apps, processes, storage and classic resource views. It reads your Superlight preferences and keeps changes to those preferences local to the current Plus session.
 
 ## Explore the performance view
 
@@ -50,14 +50,30 @@ Select **CPU** to see all logical processors. The first thread of each core appe
 
 ![CPU view with 32% overall usage and 16 individual charts across eight cores. CPU 0 and CPU 8 share the first core.](docs/screenshots/en/cpu.png)
 
-<details>
-<summary>GPU usage, temperature, power and video memory</summary>
+### Monitor multiple graphics cards
 
-Select **GPU** to compare processing load with video memory usage. Readings come from `nvidia-smi` or available sysfs counters. A dash means the driver did not provide a value. The classic view retains Superlight’s original driver support.
+With two or more GPUs, **Graphics cards → All** opens a combined view. Purple shows GPU activity and blue shows video memory usage. Select **Details** or **GPU 0**, **GPU 1**, etc. to inspect a single card. The driver and device address help distinguish identical cards.
 
-![GPU view showing 58% usage and 4.3 GiB of 8 GiB of video memory in use.](docs/screenshots/en/gpu.png)
+![Separate NVIDIA, AMD and Intel charts in one view. The Intel activity reading is an estimate.](docs/screenshots/en/gpus.png)
 
-</details>
+The detail view shows two 60-second charts, temperature, power, GPU and memory clocks, and fan speeds where available. **0 RPM** is a reading. **—** indicates missing data. Integrated graphics may have no dedicated VRAM counter.
+
+![GPU details showing activity, 5.7 GiB of video memory in use and two separate fan speeds.](docs/screenshots/en/gpu.png)
+
+| Graphics driver | Automatically selected data sources |
+| --- | --- |
+| NVIDIA | [`nvidia-smi`](https://docs.nvidia.com/deploy/nvidia-smi/index.html) per PCI address. When available, `nvidia-settings` reports RPM for individual fans. A fan target in percent is labeled separately. |
+| AMD Radeon and APUs | The [AMDGPU driver](https://docs.kernel.org/gpu/amdgpu/thermal.html) supplies sysfs and hwmon readings. On APUs, power readings can include CPU power. |
+| Intel UHD, Iris Xe and Arc | Plus checks `i915`, `xe` and optionally [`xpu-smi`](https://github.com/intel/xpumanager/blob/main/doc/smi_user_guide.md). When direct utilization is unavailable, **≈** marks an estimate derived from changes in RC6 or GT idle time. A GPU can stay awake without processing work. |
+| Other DRM devices | Plus reads available Linux counters and hwmon sensors. Some drivers only identify the device. |
+
+### When readings are missing
+
+The performance view runs without root privileges and leaves driver and fan settings unchanged. Plus skips sensor queries on GPUs reporting a suspended state and rescans for devices about every five seconds. If `lsblk` is missing, Plus uses available drive details from sysfs.
+
+Measurements run independently. If a probe blocks, Plus publishes the remaining readings and avoids queuing duplicate probes. External monitoring commands have time and output limits. Hover over **Partial** to see which sources are unavailable.
+
+AMD, Intel, multiple GPUs, device changes and access failures were tested with simulated devices and fixtures. Screenshots also use sample data.
 
 <details>
 <summary>Network traffic by interface</summary>
@@ -71,7 +87,7 @@ Select an interface under **Network**. Blue shows incoming traffic and pink show
 <details>
 <summary>RAM and swap</summary>
 
-Select **RAM** to compare memory and swap usage on separate charts. Superlight supplies memory readings and CPU times. psutil provides CPU clock speed and temperature when available.
+Select **RAM** to compare memory and swap usage on separate charts. Superlight or psutil supplies memory readings and CPU times. Clock speed comes from psutil and temperature from available CPU sensors.
 
 ![Memory view showing 17.3 GiB of RAM and 0.5 GiB of swap in use.](docs/screenshots/en/memory.png)
 
@@ -91,7 +107,7 @@ To remove Plus, delete the following directory and launcher. If `XDG_DATA_HOME` 
 - `~/.local/share/superlight-plus/`
 - `~/.local/share/applications/de.local.SuperlightPlus.desktop`
 
-Run the tests with `/usr/bin/python3 -B -m unittest -v`. Plus imports Superlight’s internal Python modules at runtime. Changes to those interfaces may require updates to `monitor.py`.
+Run the tests with `/usr/bin/python3 -B -m unittest -v`. When available, Plus imports Superlight’s internal Python modules at runtime. Changes to those interfaces may require updates to `monitor.py`.
 
 ## License
 

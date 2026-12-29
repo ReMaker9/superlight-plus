@@ -7,7 +7,17 @@ import time
 
 import cairo
 from gi.repository import Gdk, Gtk
-from superlight.common_graphs import nice_maximum, time_to_x
+try:
+    from superlight.common_graphs import nice_maximum, time_to_x
+except (ImportError, ValueError, OSError):
+    def time_to_x(age, width, span):
+        return width * (1 - age / span)
+
+    def nice_maximum(peak, minimum):
+        while peak > minimum * 10:
+            minimum *= 10
+        return next(minimum * n for n in (1, 2, 5, 10) if minimum * n >= peak)
+
 
 from hardware import SPAN
 from i18n import tr

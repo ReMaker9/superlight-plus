@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import hardware
+import gpu
 
 
 class HardwareTests(unittest.TestCase):
@@ -32,22 +33,20 @@ class HardwareTests(unittest.TestCase):
 
     def test_nvidia(self):
         result = "00000000:01:00.0, NVIDIA GeForce RTX 4070, 31, 1590, 12282, 45.25, [N/A]\n"
-        pci, name, data = next(hardware.nvidia_stats(result))
+        pci, name, data = next(gpu.nvidia_stats(result))
         self.assertEqual(pci, "0000:01:00.0")
         self.assertEqual(data["busy"], 31)
         self.assertEqual(data["temp"], 45.25)
         self.assertIsNone(data["power"])
-        self.assertEqual(list(hardware.nvidia_stats("")), [])
+        self.assertEqual(list(gpu.nvidia_stats("")), [])
 
-    @patch("hardware.command", return_value="")
+    @patch("gpu.command", return_value="")
     def test_unavailable_gpu(self, _):
-        monitor = hardware.Monitor()
-        monitor.smi = "nvidia-smi"
-        monitor.cards = {"gpu": ("Test GPU", hardware.Path("/nonexistent"))}
-        data = {}
-        monitor.read_gpus(data)
-        self.assertIsNone(data["gpu.busy"])
-        self.assertIsNone(data["gpu.vram"])
+        path = hardware.Path("/nonexistent")
+        device = gpu.Device(gpu.Card("0000:01:00.0", path, path, "nvidia", "0x10de", "Test GPU"))
+        device.smi = "nvidia-smi"
+        self.assertIsNone(device.nvidia())
+        self.assertEqual(device.sensors(), {})
 
 
 if __name__ == "__main__":

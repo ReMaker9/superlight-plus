@@ -10,8 +10,20 @@ from pathlib import Path
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk, GObject
-from superlight import application
+from gi.repository import Gdk, Gio, GLib, Gtk, GObject
+
+# Gio.Settings.new aborts the process if its schema is missing.
+application = None
+schemas = Gio.SettingsSchemaSource.get_default()
+if schemas and schemas.lookup("org.x.superlight", True):
+    try:
+        from superlight import application
+        from superlight.application import SuperlightApplication, SuperlightWindow
+    except (ImportError, ValueError, OSError, GLib.Error, AttributeError):
+        application = None
+if application is None:
+    SuperlightApplication = Gtk.Application
+    SuperlightWindow = Gtk.ApplicationWindow
 
 from i18n import tr
 from performance import Performance, box, label, style
@@ -19,14 +31,46 @@ from performance import Performance, box, label, style
 APP_ID = "de.local.SuperlightPlus"
 
 
-class Window(application.SuperlightWindow):
+def fit(window):
+    display = Gdk.Display.get_default()
+    screen = display.get_primary_monitor() or display.get_monitor(0)
+    if screen:
+        area = screen.get_workarea()
+        window.set_default_size(min(1150, area.width - 50), min(810, area.height - 70))
+
+
+class Dashboard(Gtk.ApplicationWindow):
+    """Keep live monitoring available without the optional Superlight pages."""
+    def __init__(self, app):
+        super().__init__(application=app, title=tr("System Monitor Plus"))
+        fit(self)
+        header = style(Gtk.HeaderBar(title=self.get_title(), show_close_button=True), "monitor")
+        about = Gtk.Button(label=tr("About"))
+        about.connect("clicked", lambda *_: app.show_about())
+        header.pack_end(about)
+        self.set_titlebar(header)
+        self.performance = Performance()
+        self.add(self.performance)
+        self.timer = GLib.timeout_add(1000, self.refresh)
+        self.connect("destroy", self.stop)
+
+    def refresh(self):
+        self.performance.refresh()
+        return True
+
+    def stop(self, *_):
+        GLib.source_remove(self.timer)
+        self.performance.stop()
+
+    def show_page(self, name):
+        self.performance.grab_focus()
+
+
+class Window(SuperlightWindow):
     def __init__(self, app):
         super().__init__(app)
         self.set_title(tr("System Monitor Plus"))
-        display = Gdk.Display.get_default()
-        screen = display.get_primary_monitor() or display.get_monitor(0)
-        area = screen.get_workarea()
-        self.set_default_size(min(1150, area.width - 50), min(810, area.height - 70))
+        fit(self)
         self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
         self.performance = Performance()
         self.stack.add_titled(self.performance, "performance", tr("Performance"))
@@ -65,37 +109,56 @@ class Window(application.SuperlightWindow):
         self.performance.refresh()
         if self.stack.get_visible_child() == self.performance:
             return True
-        return super().refresh()
+        try:
+            return super().refresh()
+        except (OSError, ValueError, RuntimeError, GLib.Error):
+            return True
 
 
-class MonitorApplication(application.SuperlightApplication):
+class MonitorApplication(SuperlightApplication):
     def __init__(self):
         super().__init__()
         self.set_application_id(APP_ID)
         # Read the user's Superlight preferences but keep changes local to Plus.
-        self.settings.delay()
+        self.window = None
+        if application:
+            self.settings.delay()
 
     def do_startup(self):
-        super().do_startup()
+        if application:
+            super().do_startup()
+        else:
+            Gtk.Application.do_startup(self)
         provider = Gtk.CssProvider()
         provider.load_from_path(str(Path(__file__).with_name("style.css")))
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
     def do_activate(self):
+        if not self.window and application:
+            try:
+                self.window = Window(self)
+            except Exception as error:
+                print(f"Superlight: {error}", file=sys.stderr)
+                for partial in self.get_windows():
+                    partial.destroy()
         if not self.window:
-            self.window = Window(self)
+            self.window = Dashboard(self)
         self.window.show_all()
         self.window.present()
 
     def show_about(self):
+        try:
+            license_text = Path(__file__).with_name("LICENSE").read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            license_text = "GPL-3.0-or-later"
         dialog = Gtk.AboutDialog(
             transient_for=self.window, modal=True, program_name=tr("System Monitor Plus"),
             logo_icon_name="superlight", website="https://github.com/ReMaker9/superlight-plus",
             copyright="Plus © 2026 IT-Service Herzog\nSuperlight © 2026 Superlight",
-            comments=tr("Independent extension of Superlight {version}").format(version=application.VERSION)
+            comments=tr("Independent extension of Superlight {version}").format(version=getattr(application, "VERSION", ""))
             + "\n" + tr("Redistributable under GPL-3.0-or-later. No warranty where permitted by law."),
-            license=Path(__file__).with_name("LICENSE").read_text(encoding="utf-8"),
+            license=license_text,
         )
         dialog.connect("response", lambda window, _response: window.destroy())
         dialog.present()

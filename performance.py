@@ -7,8 +7,16 @@ from concurrent.futures import ThreadPoolExecutor
 import traceback
 
 from gi.repository import GLib, Gtk, Pango
-from superlight import format_size
-from superlight.common_graphs import is_showing
+try:
+    from superlight import format_size
+    from superlight.common_graphs import is_showing
+except (ImportError, ValueError, OSError):
+    from gi.repository import Gdk
+    format_size = GLib.format_size
+
+    def is_showing(widget):
+        window = widget.get_toplevel().get_window()
+        return widget.get_mapped() and window and not window.get_state() & Gdk.WindowState.ICONIFIED
 
 from charts import Chart, CPU, RAM, DISK, GPU, NET, SECOND, percent, rate, unit
 from hardware import Monitor, SPAN
@@ -58,6 +66,32 @@ def vram(value):
     return gib(value * 2**20) if value is not None else "—"
 
 
+def gpu_title(m, name):
+    return "GPU" if len(m.gpus) == 1 else f"GPU {list(m.gpus).index(name)}"
+
+
+def gpu_usage(name, data):
+    text = percent(data.get(name + ".busy"))
+    return "≈ " + text if data.get(name + ".estimated") else text
+
+
+def fan_speed(values):
+    if not values:
+        return "—"
+    return " / ".join("—" if fan is None else f"{fan:.0f}" for fan in values) + " " + tr("RPM")
+
+
+def gpu_info(m, name, data):
+    parts = [m.drivers.get(name), name]
+    if data.get(name + ".sleeping"):
+        parts.append(tr("Suspended"))
+    elif data.get(name + ".estimated"):
+        parts.append(tr("Activity estimated from idle time"))
+    elif data.get(name + ".busy") is None:
+        parts.append(tr("The graphics driver is not reporting GPU usage."))
+    return "   ·   ".join(filter(None, parts))
+
+
 class View:
     """Bindings and plots live as long as their containing view."""
     def __init__(self):
@@ -65,6 +99,7 @@ class View:
         self.labels = []
         self.charts = []
         self.space_labels = {}
+        self.memory_note = None
 
     def value(self, key, formatter=percent, css="", tint=None, align=0):
         item = label("—", css, align)
@@ -78,8 +113,19 @@ class View:
 
     def update(self, m):
         values = m.history[-1][1]
+        if self.memory_note is not None:
+            reported = any(data.get(self.memory_key) is not None for _, data in m.history)
+            self.memory_note.set_visible(not reported)
+            self.memory_panel.set_no_show_all(not reported)
+            if reported != self.memory_panel.get_visible():
+                if reported:
+                    self.memory_panel.show_all()
+                else:
+                    self.memory_panel.hide()
         for item, key, formatter, tint in self.labels:
-            text = formatter(values.get(key))
+            text = formatter(values.get(key) if key is not None else values)
+            if item.get_ellipsize() != Pango.EllipsizeMode.NONE:
+                item.set_tooltip_text(text)
             if tint:
                 item.set_markup(tinted(text, tint))
             else:
@@ -103,8 +149,11 @@ class View:
         row = box(spacing=10, homogeneous=True)
         for title, key, formatter, tint in items:
             panel = box(True, 5, "panel compact")
-            panel.add(label(title, "muted"))
-            panel.add(self.value(key, formatter, "number", tint))
+            panel.add(title if isinstance(title, Gtk.Label) else label(title, "muted"))
+            value = self.value(key, formatter, "number", tint)
+            value.set_ellipsize(Pango.EllipsizeMode.END)
+            value.set_width_chars(3)
+            panel.add(value)
             row.add(panel)
         self.body.add(row)
 
@@ -129,6 +178,7 @@ class View:
         axis.add(label(tr("Now"), "muted"))
         panel.add(axis)
         self.body.pack_start(panel, True, True, 0)
+        return panel
 
     def processor(self, m):
         self.title("CPU", m.cpu_name)
@@ -166,7 +216,7 @@ class View:
             self.body.add(section)
 
     def memory(self, m):
-        self.title(tr("Memory"), gib(m.history[-1][1]["total"]) + " RAM")
+        self.title(tr("Memory"), gib(m.history[-1][1].get("total")) + " RAM")
         self.stats((tr("Usage"), "ram", percent, RAM), (tr("Used"), "used", gib, None),
                    (tr("Total"), "total", gib, None))
         self.graph(tr("Memory"), [("ram", RAM, "")])
@@ -174,18 +224,65 @@ class View:
                    (tr("Total"), "swap_total", gib, None))
         self.graph(tr("Swap space"), [("swap", SECOND, "")], 120)
 
-    def graphics(self, m, name):
-        self.title("GPU", m.gpus[name])
+    def gpu_fields(self, name):
         key = name + "."
-        if m.history[-1][1].get(key + "busy") is None:
-            self.body.add(label(tr("The graphics driver is not reporting GPU usage."), "warning"))
-        self.stats((tr("Usage"), key + "busy", percent, GPU),
-                   (tr("Temperature"), key + "temp", lambda v: unit(v, "°C"), None),
-                   (tr("Power"), key + "power", lambda v: unit(v, "W", 1), None))
-        self.graph(tr("GPU usage"), [(key + "busy", GPU, "")])
+
+        def fan_title(data):
+            if not data.get(key + "fans") and data.get(key + "fan_pct") is not None:
+                return tr("Fan target")
+            return tr("Fans")
+
+        def fans(data):
+            if data.get(key + "fans"):
+                return fan_speed(data[key + "fans"])
+            return percent(data.get(key + "fan_pct"))
+
+        return [(tr("Usage"), None, lambda data: gpu_usage(name, data), GPU),
+                (tr("Temperature"), key + "temp", lambda v: unit(v, "°C"), None),
+                (tr("Power"), key + "power", lambda v: unit(v, "W", 1), None),
+                (tr("GPU clock"), key + "clock", lambda v: unit(v, "MHz"), None),
+                (tr("Memory clock"), key + "mem_clock", lambda v: unit(v, "MHz"), None),
+                (self.value(None, fan_title, "muted"), None, fans, None)]
+
+    def graphics(self, m, name):
+        self.title(gpu_title(m, name), m.gpus[name])
+        key = name + "."
+        self.body.add(self.value(None, lambda data: gpu_info(m, name, data), "muted"))
+        fields = self.gpu_fields(name)
+        self.stats(*fields[:3])
+        self.graph(tr("GPU usage"), [(key + "busy", GPU, "")], 105)
+        self.stats(*fields[3:])
         self.stats((tr("GPU memory"), key + "vram", percent, RAM),
                    (tr("Used"), key + "used", vram, None), (tr("Total"), key + "total", vram, None))
-        self.graph(tr("GPU memory"), [(key + "vram", RAM, "")], 120)
+        self.memory_panel = self.graph(tr("GPU memory"), [(key + "vram", RAM, "")], 90)
+        self.memory_note = label(tr("No separate GPU memory usage reported."), "muted")
+        self.memory_note.set_no_show_all(True)
+        self.memory_key = key + "vram"
+        self.body.add(self.memory_note)
+
+    def all_graphics(self, m, select):
+        self.title(tr("Graphics cards"), tr("Last {seconds} seconds").format(seconds=SPAN))
+        for name, model in m.gpus.items():
+            panel = box(True, 8, "panel")
+            head = box(spacing=10)
+            head.add(label(gpu_title(m, name), "heading"))
+            head.pack_start(label(model, "strong", clip=True), True, True, 0)
+            details = Gtk.Button(label=tr("Details") + "   ›")
+            details.connect("clicked", lambda _, n=name: select(("gpu", n)))
+            head.add(details)
+            panel.add(head)
+            panel.add(self.value(None, lambda data, n=name: gpu_info(m, n, data), "muted"))
+            panel.add(self.chart([(name + ".busy", GPU), (name + ".vram", RAM)], 82))
+            fields = self.gpu_fields(name)
+            fields.insert(1, (tr("GPU memory"), name + ".vram", percent, RAM))
+            row = box(spacing=12)
+            for title, key, formatter, tint in fields:
+                column = box(True, 4)
+                column.add(title if isinstance(title, Gtk.Label) else label(title, "muted"))
+                column.add(self.value(key, formatter, "strong", tint))
+                row.pack_start(column, True, True, 0)
+            panel.add(row)
+            self.body.add(panel)
 
     def interface(self, m, name):
         self.title(tr("Network"), name)
@@ -339,14 +436,17 @@ class Performance(Gtk.Box):
             else:
                 self.content.get_children()[0].set_text(tr("Measurement failed. Retrying …"))
             return False
-        status = tuple(m.history[-1][1].get(name + ".busy") is None for name in m.gpus)
+        total = m.history[-1][1].get("total")
         mounts = {name: [row[0] for row in rows] for name, rows in m.volumes.items()}
-        signature = (m.groups, m.disks, m.gpus, tuple(m.net), status, mounts)
+        signature = (m.groups, m.cpu_name, m.disks, m.gpus, m.drivers, tuple(m.net), total, mounts)
         if signature != self.signature:
             self.signature = signature
             self.build_rail()
             self.select(self.current if self.current in self.buttons else ("cpu", ""))
-        self.live.set_text("●  Live")
+        self.live.set_text(tr("●  Partial") if m.unavailable else "●  Live")
+        sources = {"cpu": "CPU", "sensors": tr("Sensors"), "ram": "RAM", "gpu": "GPU",
+                   "network": tr("Network"), "disks": tr("Drives")}
+        self.live.set_tooltip_text(", ".join(sources[k] for k in m.unavailable) or None)
         self.navigation.update(m)
         self.view.update(m)
         return False
@@ -363,23 +463,28 @@ class Performance(Gtk.Box):
         head.add(self.live)
         self.rail.add(head)
         self.device(("cpu", ""), "CPU", m.cpu_name, [("cpu", CPU)])
-        self.device(("memory", ""), "RAM", gib(m.history[-1][1]["total"]), [("ram", RAM)])
+        self.device(("memory", ""), "RAM", gib(m.history[-1][1].get("total")), [("ram", RAM)])
+        if len(m.gpus) > 1:
+            self.group("gpus", tr("Graphics cards"), len(m.gpus))
         for pci, name in m.gpus.items():
-            self.device(("gpu", pci), "GPU", name.replace("NVIDIA GeForce ", ""), [(pci + ".busy", GPU)])
+            self.device(("gpu", pci), gpu_title(m, pci), name.replace("NVIDIA GeForce ", ""), [(pci + ".busy", GPU)])
         for name in m.net:
             self.device(("net", name), tr("Network"), name, [(name + ".rx", NET), (name + ".tx", SECOND)])
         if m.disks:
-            all_drives = style(Gtk.ToggleButton(), "device")
-            row = box(spacing=6)
-            row.pack_start(label(tr("Drives"), "strong"), True, True, 0)
-            row.add(label(tr("All {count}").format(count=len(m.disks)) + "   ›", "muted"))
-            all_drives.add(row)
-            all_drives.connect("clicked", self.navigate, ("drives", ""))
-            self.buttons["drives", ""] = all_drives
-            self.rail.add(all_drives)
+            self.group("drives", tr("Drives"), len(m.disks))
             for name, (kind, model, capacity, _) in m.disks.items():
                 self.device(("disk", name), name, f"{kind}   ·   {size(capacity)}", [(name + ".busy", DISK)], model)
         self.rail.show_all()
+
+    def group(self, kind, title, count):
+        button = style(Gtk.ToggleButton(), "device")
+        row = box(spacing=6)
+        row.pack_start(label(title, "strong"), True, True, 0)
+        row.add(label(tr("All {count}").format(count=count) + "   ›", "muted"))
+        button.add(row)
+        button.connect("clicked", self.navigate, (kind, ""))
+        self.buttons[kind, ""] = button
+        self.rail.add(button)
 
     def device(self, target, title, subtitle, lines, tooltip=None):
         button = style(Gtk.ToggleButton(tooltip_text=tooltip or subtitle), "device")
@@ -392,7 +497,10 @@ class Performance(Gtk.Box):
         head = box(spacing=3)
         head.pack_start(label(title, "strong", clip=True), True, True, 0)
         key, tint = lines[0]
-        head.add(self.navigation.value(key, rate if len(lines) > 1 else percent, "strong", tint))
+        if target[0] == "gpu":
+            head.add(self.navigation.value(None, lambda data: gpu_usage(target[1], data), "strong", tint))
+        else:
+            head.add(self.navigation.value(key, rate if len(lines) > 1 else percent, "strong", tint))
         info.add(head)
         if len(lines) > 1:
             lower = box()
@@ -426,6 +534,8 @@ class Performance(Gtk.Box):
             view.processor(m)
         elif kind == "memory":
             view.memory(m)
+        elif kind == "gpus":
+            view.all_graphics(m, self.select)
         elif kind == "gpu":
             view.graphics(m, name)
         elif kind == "net":

@@ -2,43 +2,30 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Read-only hardware sampling for the Superlight performance view."""
-import csv
-import json
-import re
-import shutil
-import subprocess
 import time
 from collections import defaultdict, deque
 from pathlib import Path
+from types import SimpleNamespace
 
 import psutil
-from superlight import common_proc as proc
-from superlight.common_disk import read_mounts
+
+from gpu import Graphics
+from sampling import Probe, command, json_result, number, read
+
+try:
+    from superlight import common_proc as proc
+    from superlight.common_disk import read_mounts
+except (ImportError, ValueError, OSError):
+    proc = None
+
+    def read_mounts():
+        return [SimpleNamespace(path=p.mountpoint, device=p.device)
+                for p in psutil.disk_partitions() if p.device.startswith("/dev/")]
+
 
 SYS = Path("/sys")
 SPAN = 60
-
-
-def read(path, default=""):
-    try:
-        return proc.read_text(path)
-    except OSError:
-        return default
-
-
-def number(value):
-    try:
-        return float(value)
-    except (ValueError, TypeError):
-        return None
-
-
-def command(args):
-    try:
-        return subprocess.check_output(args, timeout=0.85, stderr=subprocess.DEVNULL,
-                                       text=True, errors="replace")
-    except (OSError, subprocess.SubprocessError):
-        return ""
+IGNORED = getattr(proc, "IGNORED_DISKS", ("loop", "ram", "zram", "dm-", "md", "sr", "fd", "nbd"))
 
 
 def delta(new, old):
@@ -88,20 +75,26 @@ def disk_stats(current, previous, seconds):
 
 
 def disk_info(names):
-    try:
-        devices = json.loads(command(["lsblk", "-Jbd", "-o", "NAME,TYPE,MODEL,SIZE,ROTA,TRAN"]))["blockdevices"]
-    except (ValueError, KeyError):
+    output = command(["lsblk", "-Jbd", "-o", "NAME,TYPE,MODEL,SIZE,ROTA,TRAN"])
+    devices = json_result(output).get("blockdevices")
+    if not isinstance(devices, list):
         devices = []
-    by_name = {d["name"]: d for d in devices}
+    by_name = {d["name"]: d for d in devices if isinstance(d, dict) and isinstance(d.get("name"), str)}
     disks = {}
     for name in names:
         base = SYS / "block" / name
         device = by_name.get(name, {})
-        rotational = device.get("rota", read(base / "queue/rotational") == "1")
-        kind = "NVMe" if name.startswith("nvme") else "HDD" if rotational else "SSD"
-        model = device.get("model") or read(base / "device/model") or name
-        size = device.get("size") or int(read(base / "size", "0")) * 512
-        disks[name] = (kind, model, size, (device.get("tran") or "").upper())
+        rotational = str(device.get("rota", read(base / "queue/rotational"))).lower()
+        media = {"true": "HDD", "1": "HDD", "false": "SSD", "0": "SSD"}
+        kind = "NVMe" if name.startswith("nvme") else media.get(rotational, "—")
+        model = str(device.get("model") or read(base / "device/model") or name)
+        size = number(device.get("size"))
+        if size is None:
+            sectors = number(read(base / "size"), 0, 2**54)
+            size = sectors * 512 if sectors is not None else None
+        if size is not None:
+            size = int(size)
+        disks[name] = (kind, model, size, str(device.get("tran") or "").upper())
     return disks
 
 
@@ -112,7 +105,7 @@ def network():
         if path.name == "lo":
             continue
         try:
-            result[path.name] = tuple(int(proc.read_text(path / "statistics" / field))
+            result[path.name] = tuple(int(read(path / "statistics" / field))
                                       for field in ("rx_bytes", "tx_bytes"))
         except (OSError, ValueError):
             continue
@@ -123,103 +116,95 @@ def mounted_space(disks):
     volumes = defaultdict(list)
     seen = set()
     for mount in sorted(read_mounts(), key=lambda item: len(item.path)):
-        device = Path(mount.device).resolve().name
-        if device in seen:
-            continue
-        drive = device if device in disks else (SYS / "class/block" / device).resolve().parent.name
-        if drive not in disks:
-            continue
         try:
+            device = Path(mount.device).resolve().name
+            if device in seen:
+                continue
+            drive = device if device in disks else (SYS / "class/block" / device).resolve().parent.name
+            if drive not in disks:
+                continue
             space = psutil.disk_usage(mount.path)
-        except OSError:
+        except (OSError, ValueError, RuntimeError, psutil.Error):
             continue
         seen.add(device)
         volumes[drive].append((mount.path, space.used, space.free, space.percent))
     return dict(volumes)
 
 
-def gpu_cards():
-    cards = {}
-    for card in sorted((SYS / "class/drm").glob("card[0-9]*")):
-        if not card.name[4:].isdigit():
-            continue
-        device = (card / "device").resolve()
-        name = proc.gpu_name(str(device))
-        if read(device / "vendor") == "0x10de":
-            info = read(Path("/proc/driver/nvidia/gpus") / device.name / "information")
-            match = re.search(r"Model:\s*([^\n]+)", info)
-            if match:
-                name = match[1]
-        cards[device.name] = (name, device)
-    return cards
+def cpu_counters():
+    if hasattr(proc, "read_core_times"):
+        return proc.read_core_times()
+    cores = {}
+    for i, times in enumerate(psutil.cpu_times(percpu=True)):
+        total = sum(v for k, v in times._asdict().items() if k not in ("guest", "guest_nice"))
+        cores[f"cpu{i}"] = times.idle + getattr(times, "iowait", 0), total
+    return cores
 
 
-def nvidia_stats(output):
-    for row in csv.reader(output.splitlines(), skipinitialspace=True):
-        if len(row) != 7:
-            continue
-        # NVIDIA reports an eight-digit PCI domain, sysfs uses four.
-        pci, name, *fields = row
-        busy, used, total, temp, power = map(number, fields)
-        yield pci.lower()[-12:], name, {"busy": busy, "used": used, "total": total,
-                                        "temp": temp, "power": power}
+def memory():
+    if hasattr(proc, "read_memory_usage"):
+        used, total, swap, capacity = proc.read_memory_usage()
+    else:
+        ram, paging = psutil.virtual_memory(), psutil.swap_memory()
+        used, total = ram.total - ram.available, ram.total
+        swap, capacity = paging.used, paging.total
+    return dict(ram=ratio(used, total), used=used, total=total,
+                swap=ratio(swap, capacity), swap_used=swap, swap_total=capacity)
+
+
+def cpu_sensors():
+    # Reading all hwmon temperatures can wake a sleeping discrete GPU.
+    temps = []
+    for chip in (SYS / "class/hwmon").glob("hwmon*"):
+        if read(chip / "name") in ("coretemp", "k10temp", "zenpower"):
+            value = number(read(chip / "temp1_input"), -50000, 200000)
+            if value is not None:
+                temps.append(value / 1000)
+    try:
+        freq = psutil.cpu_freq()
+    except (OSError, ValueError, NotImplementedError, psutil.Error):
+        freq = None
+    return {"freq": freq.current / 1000 if freq else None, "temp": max(temps, default=None)}
 
 
 class Monitor:
     def __init__(self):
         self.history = deque(maxlen=125)
-        self.last = None
         self.cores = {}
         self.groups = []
-        self.cpu_name = next((line.split(":", 1)[1].strip() for line in read("/proc/cpuinfo").splitlines()
-                              if line.startswith("model name")), "CPU")
-        self.cpu_name = self.cpu_name.replace("(R)", "").replace("(TM)", "").split(" CPU @")[0]
+        self.cpu_name = "CPU"
         self.disks = {}
         self.volumes = {}
         self.next_space_check = 0
         self.io = {}
         self.net = {}
-        self.cards = gpu_cards()
-        self.smi = shutil.which("nvidia-smi") if any(
-            read(path / "vendor") == "0x10de" for _, path in self.cards.values()) else None
+        self.last_disk = self.last_net = None
+        self.graphics = Graphics()
         self.gpus = {}
+        self.drivers = {}
+        self.jobs = defaultdict(Probe)
+        self.unavailable = ()
 
-    def sample(self):
+    def processors(self):
+        cores = cpu_counters()
+        groups = topology(cores) if cores.keys() != self.cores.keys() else self.groups
+        name = self.cpu_name
+        if not self.cores:
+            name = next((line.split(":", 1)[1].strip() for line in read(Path("/proc/cpuinfo")).splitlines()
+                         if line.startswith("model name") and ":" in line), "CPU")
+            name = name.replace("(R)", "").replace("(TM)", "").split(" CPU @")[0]
+        values = {"cpu": cpu_load(cores, self.cores, cores)}
+        for name_id in cores:
+            values[name_id] = cpu_load(cores, self.cores, [name_id])
+        return values, {"cpu_name": name, "cores": cores, "groups": groups}
+
+    def storage(self):
         now = time.monotonic()
-        seconds = now - self.last if self.last is not None else 0
+        seconds = now - self.last_disk if self.last_disk is not None else 0
+        counters = psutil.disk_io_counters(perdisk=True, nowrap=False) or {}
+        names = sorted(n for n in counters if not n.startswith(IGNORED) and (SYS / "block" / n).is_dir())
+        disks = disk_info(names) if names != list(self.disks) else self.disks
         data = {}
-        cores = proc.read_core_times()
-        if cores.keys() != self.cores.keys():
-            self.groups = topology(cores)
-        data["cpu"] = cpu_load(cores, self.cores, cores)
-        for i, group in enumerate(self.groups):
-            data[f"core{i}"] = cpu_load(cores, self.cores, group)
-        for name in cores:
-            data[name] = cpu_load(cores, self.cores, [name])
-        self.cores = cores
-        try:
-            freq = psutil.cpu_freq()
-            data["freq"] = freq.current / 1000 if freq else None
-            sensors = psutil.sensors_temperatures()
-            for key in proc.TEMPERATURE_CHIPS["cpu"]:
-                if sensors.get(key):
-                    data["temp"] = sensors[key][0].current
-                    break
-        except (OSError, ValueError, NotImplementedError):
-            pass
-        used, total, swap, capacity = proc.read_memory_usage()
-        data.update(ram=ratio(used, total), used=used, total=total,
-                    swap=ratio(swap, capacity), swap_used=swap, swap_total=capacity)
-
-        counters = psutil.disk_io_counters(perdisk=True, nowrap=False)
-        names = sorted(n for n in counters if not n.startswith(proc.IGNORED_DISKS)
-                       and (SYS / "block" / n).is_dir())
-        if names != list(self.disks):
-            self.disks = disk_info(names)
-            self.next_space_check = 0
-        if now >= self.next_space_check:
-            self.volumes = mounted_space(self.disks)
-            self.next_space_check = now + 15
         for name in names:
             stats = disk_stats(counters[name], self.io.get(name), seconds)
             data.update({f"{name}.{key}": value for key, value in stats.items()})
@@ -227,8 +212,13 @@ class Monitor:
             values = [data.get(f"{name}.{key}") for name in names]
             if values and None not in values:
                 data["all." + key] = sum(values)
-        self.io = counters
+        return data, {"disks": disks, "io": counters, "last_disk": now}
+
+    def interfaces(self):
+        now = time.monotonic()
+        seconds = now - self.last_net if self.last_net is not None else 0
         interfaces = network()
+        data = {}
         for name, pair in interfaces.items():
             for i, key in enumerate(("rx", "tx")):
                 data[f"{name}.{key}_total"] = pair[i]
@@ -239,25 +229,42 @@ class Monitor:
             speed = number(read(base / "speed"))
             data[f"{name}.speed"] = speed if speed and speed > 0 else None
             data[f"{name}.state"] = read(base / "operstate")
-        self.net = interfaces
-        self.last = now
-        self.read_gpus(data)
+        return data, {"net": interfaces, "last_net": now}
+
+    def video(self):
+        names, drivers, data = self.graphics.sample()
+        return data, {"gpus": names, "drivers": drivers}
+
+    def sample(self):
+        now = time.monotonic()
+        sources = {"cpu": self.processors, "ram": memory, "sensors": cpu_sensors,
+                   "disks": self.storage, "network": self.interfaces, "gpu": self.video}
+        for key, function in sources.items():
+            self.jobs[key].start(function)
+        # One shared time budget for all sources. Never wait for a disk mount
+        # or a driver to finish before publishing the other measurements.
+        deadline = now + 0.45
+        data, failed = {}, []
+        old_disks = self.disks
+        for key in sources:
+            result = self.jobs[key].collect(deadline)
+            if result is None:
+                failed.append(key)
+                continue
+            if key in ("ram", "sensors"):
+                data.update(result)
+            else:
+                values, metadata = result
+                data.update(values)
+                self.__dict__.update(metadata)
+        if old_disks != self.disks:
+            self.next_space_check = 0
+            self.volumes = {}
+        if now >= self.next_space_check:
+            volumes = self.jobs["volumes"]
+            volumes.start(mounted_space, self.disks)
+            self.volumes = volumes.collect(time.monotonic() + 0.03) or {}
+            self.next_space_check = now + (15 if volumes.future is None else 1)
+        self.unavailable = tuple(failed)
         self.history.append((now, data))
         return data
-
-    def read_gpus(self, data):
-        self.gpus = {pci: name for pci, (name, _) in self.cards.items()}
-        for pci, (_, device) in self.cards.items():
-            data[pci + ".busy"] = number(read(device / "gpu_busy_percent"))
-            for key in ("total", "used"):
-                size = number(read(device / ("mem_info_vram_" + key)))
-                if size is not None:
-                    data[pci + "." + key] = size / 2**20
-        if self.smi:
-            fields = "pci.bus_id,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw"
-            for pci, name, readings in nvidia_stats(command(
-                    [self.smi, "--query-gpu=" + fields, "--format=csv,noheader,nounits"])):
-                self.gpus[pci] = name
-                data.update({f"{pci}.{key}": value for key, value in readings.items()})
-        for pci in self.gpus:
-            data[pci + ".vram"] = ratio(data.get(pci + ".used"), data.get(pci + ".total"))

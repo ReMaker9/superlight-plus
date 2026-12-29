@@ -10,7 +10,7 @@ Die Screenshots zeigen Beispieldaten. Leistungsansicht und Starter übernehmen a
 
 ## Installation unter Linux Mint Cinnamon
 
-Getestet mit **Linux Mint 27 Cinnamon und Superlight 1.0.11**. Du brauchst Git, das installierte Superlight-Paket, das System-Python 3 mit PyGObject, GTK 3, Cairo und psutil sowie `lsblk` für die Laufwerksinformationen. Für NVIDIA-Grafikkarten nutzt die Anwendung `nvidia-smi`.
+Getestet mit **Linux Mint 27 Cinnamon, Superlight 1.0.11 und einer GeForce RTX 4070**. Zum Klonen brauchst du Git. Plus nutzt das System-Python ab 3.10 mit GTK 3, PyGObject, Cairo und psutil. Fehlen Abhängigkeiten, nennt der Installer die Mint-Pakete `python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 python3-psutil`. Die GPU-Werkzeuge sind optional.
 
 Führe diese Befehle in deinem Benutzerkonto ohne sudo aus.
 
@@ -22,7 +22,7 @@ cd superlight-plus
 
 Öffne das Mint-Menü, tippe **taskmanager** ein und wähle **Systemüberwachung Plus**. Zum Ausprobieren vor der Installation kannst du im Projektordner auch `./monitor.py` starten.
 
-Der ursprüngliche Superlight-Starter bleibt erhalten. Plus übernimmt die Ansichten für Anwendungen, Prozesse, Datenträger und klassische Diagramme. Die Einstellungen von Superlight werden eingelesen. Änderungen daran gelten nur für die laufende Plus-Sitzung.
+Der ursprüngliche Superlight-Starter bleibt erhalten. Ohne Superlight öffnet Plus die Leistungsansicht als eigenes Fenster. Mit Superlight übernimmt Plus die Ansichten für Anwendungen, Prozesse, Datenträger und klassische Diagramme. Die Einstellungen von Superlight werden eingelesen. Änderungen daran gelten nur für die laufende Plus-Sitzung.
 
 ## Die Leistungsansicht
 
@@ -50,14 +50,30 @@ Wähle **CPU**, um die Auslastung aller logischen Prozessoren zu sehen. Oben ste
 
 ![CPU-Ansicht mit 32 % Gesamtauslastung und 16 einzelnen Diagrammen für acht Kerne. CPU 0 und CPU 8 teilen sich den ersten Kern.](docs/screenshots/cpu.png)
 
-<details>
-<summary>GPU-Auslastung, Temperatur, Leistungsaufnahme und Grafikspeicher</summary>
+### Grafikkarten gleichzeitig überwachen
 
-Wähle **GPU**, um die Rechenlast mit der Belegung des Grafikspeichers zu vergleichen. Die Werte stammen aus `nvidia-smi` oder den verfügbaren sysfs-Zählern. Ein Strich bedeutet, dass der Treiber keinen Wert liefert. Die klassische Ansicht behält die ursprüngliche Treiberunterstützung von Superlight.
+Ab zwei erkannten GPUs öffnet **Grafikkarten → Alle** die gemeinsame Übersicht. Violett zeigt die GPU-Aktivität, Blau die Belegung des Grafikspeichers. Über **Details** oder **GPU 0**, **GPU 1** usw. öffnest du die Einzelansicht. Treiber und Geräteadresse helfen, auch zwei baugleiche Karten auseinanderzuhalten.
 
-![GPU-Ansicht mit 58 % Auslastung und 4,3 GiB belegtem Grafikspeicher von insgesamt 8 GiB.](docs/screenshots/gpu.png)
+![Drei Karten gleichzeitig mit getrennten Diagrammen für NVIDIA, AMD und Intel. Die Intel-Aktivität ist geschätzt.](docs/screenshots/gpus.png)
 
-</details>
+Die Einzelansicht zeigt zwei 60-Sekunden-Verläufe sowie Temperatur, Leistungsaufnahme, GPU-Takt, Speichertakt und Lüfterdrehzahlen, soweit verfügbar. **0 U/min** ist ein Messwert. **—** bedeutet, dass der Wert gerade fehlt. Bei integrierter Grafik kann ein eigener VRAM-Zähler fehlen.
+
+![GPU-Detailansicht mit Auslastung, 5,7 GiB belegtem Grafikspeicher und zwei Lüfterdrehzahlen.](docs/screenshots/gpu.png)
+
+| Grafiktreiber | Automatisch genutzte Messquellen |
+| --- | --- |
+| NVIDIA | [`nvidia-smi`](https://docs.nvidia.com/deploy/nvidia-smi/index.html) pro PCI-Adresse. Falls verfügbar liefert `nvidia-settings` die Drehzahlen einzelner Lüfter. Ein Lüfter-Sollwert in Prozent ist separat gekennzeichnet. |
+| AMD Radeon und APUs | Der [AMDGPU-Treiber](https://docs.kernel.org/gpu/amdgpu/thermal.html) liefert Messwerte über sysfs und hwmon. Bei einer APU kann die Leistung auch den CPU-Anteil enthalten. |
+| Intel UHD, Iris Xe und Arc | Plus prüft `i915` und `xe` sowie optional [`xpu-smi`](https://github.com/intel/xpumanager/blob/main/doc/smi_user_guide.md). Fehlt ein direkter Auslastungswert, kennzeichnet **≈** eine Schätzung aus der Änderung der RC6- oder GT-Ruhezeit. Die GPU kann auch ohne Rechenlast wach sein. |
+| Weitere DRM-Geräte | Plus verwendet lesbare Linux-Zähler und hwmon-Sensoren. Manche Treiber melden nur das Gerät. |
+
+### Wenn Messwerte fehlen
+
+Die Leistungsansicht benötigt keine Root-Rechte und ändert weder Treiber- noch Lüftereinstellungen. Meldet eine Karte den Ruhezustand, überspringt Plus ihre Sensorabfrage. Geräte werden etwa alle fünf Sekunden neu gesucht. Bei fehlendem `lsblk` nutzt Plus die verfügbaren Laufwerksdaten aus sysfs.
+
+Die Messquellen laufen getrennt. Bei blockierten Zugriffen veröffentlicht Plus die übrigen Ergebnisse und startet für dieselbe laufende Abfrage keine weiteren Aufträge. Externe Messprogramme haben Zeit- und Ausgabelimits. **Teilweise** weist auf ausgefallene Messquellen hin. Fahre mit der Maus darüber, um die Bereiche zu sehen.
+
+AMD, Intel, mehrere Karten, Gerätewechsel und Zugriffsfehler wurden mit simulierten Geräten und Testdaten geprüft. Die Screenshots zeigen ebenfalls Beispieldaten.
 
 <details>
 <summary>Netzwerkverkehr je Schnittstelle</summary>
@@ -71,7 +87,7 @@ Wähle unter **Netzwerk** eine Schnittstelle aus. Blau zeigt den Empfang, Rosa d
 <details>
 <summary>Arbeitsspeicher und Swap</summary>
 
-Wähle **RAM**, um die Belegung von Arbeitsspeicher und Auslagerungsspeicher in getrennten Diagrammen zu vergleichen. Speicherwerte und CPU-Zeiten kommen aus Superlight. psutil liefert Takt und Temperatur der CPU, sofern verfügbar.
+Wähle **RAM**, um die Belegung von Arbeitsspeicher und Auslagerungsspeicher in getrennten Diagrammen zu vergleichen. Superlight oder psutil liefern Speicherwerte und CPU-Zeiten. Der Takt stammt von psutil, die Temperatur von verfügbaren CPU-Sensoren.
 
 ![Speicheransicht mit 17,3 GiB belegtem Arbeitsspeicher und 0,5 GiB belegtem Swap.](docs/screenshots/memory.png)
 
@@ -91,7 +107,7 @@ Zum Entfernen von Plus löschst du den folgenden Ordner und den Starter. Falls `
 - `~/.local/share/superlight-plus/`
 - `~/.local/share/applications/de.local.SuperlightPlus.desktop`
 
-Die Tests startest du mit `/usr/bin/python3 -B -m unittest -v`. Plus lädt beim Start interne Python-Module von Superlight. Bei Änderungen dieser Schnittstellen kann eine Anpassung von `monitor.py` nötig sein.
+Die Tests startest du mit `/usr/bin/python3 -B -m unittest -v`. Bei installiertem Superlight lädt Plus interne Python-Module von Superlight. Bei Änderungen dieser Schnittstellen kann eine Anpassung von `monitor.py` nötig sein.
 
 ## Lizenz
 
